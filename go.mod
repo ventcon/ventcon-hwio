@@ -7,7 +7,7 @@ require (
 	github.com/kelseyhightower/envconfig v1.4.0
 	github.com/nats-io/nats.go v1.41.0
 	github.com/neumantm/logtrace v1.0.0
-	github.com/shoenig/test v1.12.1
+	github.com/shoenig/test v1.12.2
 	github.com/sirupsen/logrus v1.9.3
 	github.com/ventcon/ventcon-msgspec v1.0.0
 	go.bug.st/serial v1.6.4
