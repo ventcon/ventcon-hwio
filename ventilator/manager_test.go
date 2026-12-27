@@ -381,6 +381,36 @@ func TestReadDataAndUpdateStateNoDataOnSerialErrorMarksAsOffline(t *testing.T) {
 	test.False(t, mgr.state.Online)
 }
 
+func TestTickerResetOnPeriodChange(t *testing.T) {
+	const period = 50 * time.Millisecond
+	mgr, _ := setupTestVentManager(t, Ventilator{Address: 1}, period, nil)
+	defer mgr.ticker.Stop()
+	mgr.MarkAsOnline()
+
+	checkReset := func(change func(), want time.Duration) {
+		t.Helper()
+
+		before := time.Now()
+		change()
+		after := time.Now()
+
+		// Check the scheduled tick time, not when the test goroutine wakes up.
+		const tolerance = 10 * time.Millisecond
+		select {
+		case tick := <-mgr.ticker.C:
+			if tick.Before(before.Add(want-tolerance)) || tick.After(after.Add(want+tolerance)) {
+				t.Fatalf("expected ticker period %v, got tick %v after change started", want, tick.Sub(before))
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("no tick after resetting period to %v", want)
+		}
+	}
+
+	checkReset(func() { mgr.MarkAsOffline(false) }, 2*period)
+	checkReset(func() { mgr.MarkAsOffline(true) }, 4*period)
+	checkReset(mgr.MarkAsOnline, period)
+}
+
 func TestMarkAsOfflineScheduled(t *testing.T) {
 	callBack := func(state *msgSpec.VentilatorState) {}
 
@@ -406,7 +436,6 @@ func TestMarkAsOfflineScheduled(t *testing.T) {
 	test.False(t, mgr.state.Online)
 	must.Eq(t, 1*time.Minute, mgr.configuredPeriod)
 	must.Eq(t, 2*time.Minute, mgr.currentPeriod)
-	// TODO: Check that ticker was actually reset to the new time. See #51
 
 	mgr.MarkAsOffline(true)
 
@@ -443,7 +472,6 @@ func TestMarkAsOfflineUnscheduled(t *testing.T) {
 	test.False(t, mgr.state.Online)
 	must.Eq(t, 1*time.Second, mgr.configuredPeriod)
 	must.Eq(t, 2*time.Second, mgr.currentPeriod)
-	// TODO: Check that ticker was actually reset to the new time. See #51
 
 	mgr.MarkAsOffline(false)
 
